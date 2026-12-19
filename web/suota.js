@@ -13,7 +13,6 @@ const UUID = {
 };
 
 const BLOCK_SIZE = 240;
-const CHUNK_SIZE = 20; // Fits the minimum BLE ATT MTU.
 const TIMEOUT = 25000;
 
 export function crc32(bytes) {
@@ -86,9 +85,9 @@ async function write(characteristic, bytes) {
 }
 
 /**
- * Dialog sends one status per complete block, not per ATT fragment.
- * Install the notification listener before writing so early status events
- * cannot be lost. A transfer advances only after writes and status succeed.
+ * This stock receiver expects each patch write to match its configured block
+ * length. Install the status listener before writing to avoid losing early
+ * acknowledgements; advance only after both the write and status succeed.
  */
 class Status {
   constructor(characteristic) {
@@ -161,11 +160,7 @@ export async function flash(server, packet, progress, onCommit) {
         await write(chars.length, le(size, 2));
         configured = size;
       }
-      await status.expect(0x02, async () => {
-        for (let chunk = 0; chunk < size; chunk += CHUNK_SIZE) {
-          await write(chars.data, packet.subarray(offset + chunk, offset + Math.min(chunk + CHUNK_SIZE, size)));
-        }
-      });
+      await status.expect(0x02, () => write(chars.data, packet.subarray(offset, offset + size)));
       offset += size;
       progress(offset, packet.length);
     }
