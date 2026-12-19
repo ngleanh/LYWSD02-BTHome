@@ -138,14 +138,15 @@ ui.flash.addEventListener('click', async () => {
   let wakeLock;
   try {
     try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
-    await flash(server, prepareImage(selected.bytes), (done, total) => {
+    const rebooted = await flash(server, prepareImage(selected.bytes), (done, total) => {
       progress(done, total);
       message('Transferring firmware · ' + done.toLocaleString() + ' / ' + total.toLocaleString() + ' bytes');
     }, () => {
       committed = true;
       message('Image committed. Restarting clock…');
     });
-    message('Update committed. The clock is restarting; allow a few seconds before reconnecting.');
+    message(rebooted ? 'Update committed. Clock disconnected for reboot; allow a few seconds before reconnecting.'
+      : 'Update committed. Reboot requested; reconnect after the clock restarts.');
   } catch (error) {
     message(committed ? 'Image committed, but reboot could not be confirmed: ' + error.message
                       : 'Update interrupted: ' + error.message + ' Reconnect and retry.', true);

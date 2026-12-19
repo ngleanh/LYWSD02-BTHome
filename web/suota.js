@@ -150,6 +150,30 @@ class Status {
   }
 }
 
+async function reboot(server, characteristic) {
+  let resolveDisconnect;
+  const disconnected = new Promise(resolve => { resolveDisconnect = resolve; });
+  server.device.addEventListener('gattserverdisconnected', resolveDisconnect, { once: true });
+  try {
+    let writeError;
+    try {
+      await write(characteristic, le(0xfd000000, 4));
+    } catch (error) {
+      writeError = error;
+    }
+    if (!server.connected) return true;
+    try {
+      await timeout(disconnected, 'Clock restart', 8000);
+      return true;
+    } catch {
+      if (writeError) throw writeError;
+      return false;
+    }
+  } finally {
+    server.device.removeEventListener('gattserverdisconnected', resolveDisconnect);
+  }
+}
+
 export async function flash(server, packet, progress, onCommit) {
   const service = await timeout(server.getPrimaryService(SUOTA), 'SUOTA service');
   const chars = {};
@@ -189,12 +213,9 @@ export async function flash(server, packet, progress, onCommit) {
 
     await status.expect(0x02, () => write(chars.memory, le(0xfe000000, 4)));
     onCommit();
-    try {
-      await write(chars.memory, le(0xfd000000, 4));
-    } catch (error) {
-      // Reboot can disconnect before its GATT response arrives.
-      if (server.connected) throw error;
-    }
+    // Chrome can report the reboot write as a GATT error before the
+    // disconnection event is delivered. Allow that event to settle.
+    return await reboot(server, chars.memory);
   } finally {
     status.close();
   }
