@@ -1,5 +1,5 @@
 import { SUOTA, DEVICE_INFO, CLOCK_SERVICE, STOCK_CLOCK_SERVICE,
-         validateImage, sha256, timeout, identify, flash } from './suota.js';
+         validateImage, prepareImage, sha256, timeout, identify, flash } from './suota.js';
 
 const ui = Object.fromEntries(
   ['version', 'release', 'connect', 'disconnect', 'device', 'percent', 'progress', 'status', 'flash']
@@ -59,10 +59,10 @@ async function loadImage() {
     if (!response.ok) throw new Error('Firmware download failed (' + response.status + ').');
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (await sha256(bytes) !== expected) throw new Error('Firmware SHA-256 verification failed.');
-    const packet = validateImage(bytes);
+    validateImage(bytes);
     if (id !== generation) return;
-    image = { packet, stock };
-    progress(0, packet.length);
+    image = { bytes, stock };
+    progress(0, bytes.length + 1);
     message(!supported ? 'Firmware verified. Web Bluetooth is unavailable in this browser.'
       : ready ? 'Firmware verified. Ready to flash.' : 'Firmware verified. Connect a clock to continue.');
   } catch (error) {
@@ -138,7 +138,7 @@ ui.flash.addEventListener('click', async () => {
   let wakeLock;
   try {
     try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
-    await flash(server, selected.packet, (done, total) => {
+    await flash(server, prepareImage(selected.bytes), (done, total) => {
       progress(done, total);
       message('Transferring firmware · ' + done.toLocaleString() + ' / ' + total.toLocaleString() + ' bytes');
     }, () => {

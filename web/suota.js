@@ -36,9 +36,21 @@ export function validateImage(image) {
       header.getUint32(8, true) !== crc32(image.subarray(64))) {
     throw new Error('Firmware length or CRC does not match its header.');
   }
+}
+
+export function prepareImage(image, timestamp = Math.floor(Date.now() / 1000)) {
+  validateImage(image);
   const packet = new Uint8Array(image.length + 1);
   packet.set(image);
-  packet[image.length] = image.reduce((checksum, byte) => checksum ^ byte, 0);
+
+  // The stock updater rejects a version/timestamp already present in a flash
+  // bank. Refresh the SUOTA header timestamp for reinstalls and stock rollback.
+  // The original firmware payload and its CRC remain unchanged.
+  const header = new DataView(packet.buffer);
+  if (timestamp === header.getUint32(28, true)) timestamp++;
+  header.setUint32(28, timestamp, true);
+  packet[image.length] = packet.subarray(0, image.length)
+    .reduce((checksum, byte) => checksum ^ byte, 0);
   return packet;
 }
 
