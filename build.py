@@ -9,8 +9,8 @@ import zlib
 
 ROOT = Path(__file__).resolve().parent
 STOCK_SHA256 = "674401d81d98481353b3bf2f192dcc08fa778648e3b7970953e5cc159b2043d0"
-VERSION = b"B003"
-BUILD_TIMESTAMP = 1797650002
+VERSION = b"B004"
+BUILD_TIMESTAMP = 1797896200
 HEADER_SIZE = 64
 PRIVATE_UUID_SUFFIX = "3d7f-4e14-9a6b-2f3d4a5c6e70"
 
@@ -21,8 +21,11 @@ def compile_sections(payload: bytearray) -> None:
         "initial": (0x7100, 0x719C),
         "filter": (0x719C, 0x7238),
         "refresh": (0x7248, 0x7260),
-        "clock_guard": (0x7260, 0x72F6),
+        "clock_guard": (0x7260, 0x7272),
+        "schedule": (0x7274, 0x72F6),
         "clock_hook": (0x7954, 0x7956),
+        "schedule_hook": (0x81AA, 0x81C4),
+        "sample_hook": (0x9510, 0x9514),
     }
     with tempfile.TemporaryDirectory() as directory:
         def run(*args):
@@ -86,6 +89,11 @@ def build(output: Path) -> None:
     payload = image[HEADER_SIZE:]
     compile_sections(payload)
     patch_services(payload)
+    # Stock GAP min/max interval: 1600 units of 0.625 ms = one second.
+    # Five seconds maintains connectability while reducing radio wake-ups.
+    if payload[0x100C6:0x100CA] != struct.pack("<HH", 1600, 1600):
+        raise ValueError("Unexpected advertising interval")
+    payload[0x100C6:0x100CA] = struct.pack("<HH", 8000, 8000)
     payload[0x6920:0x6928] = b"F2-" + VERSION + b"\0"
     image[HEADER_SIZE:] = payload
     image[12:28] = (VERSION + b"\0").ljust(16, b"\xff")

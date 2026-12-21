@@ -24,7 +24,6 @@ void f2_advertise(void) {
     uint8_t rh = *(volatile uint8_t *)RH_ADDR;
     uint8_t battery = *(volatile uint8_t *)BATT_ADDR;
     uint8_t count = *(volatile uint8_t *)COUNTER_ADDR;
-    *(volatile uint8_t *)COUNTER_ADDR = (uint8_t)(count + 1);
     /* Keep SUOTA service UUID advertised. BTHome periodic plaintext. */
     ad[0] = 3;
     ad[1] = 3;
