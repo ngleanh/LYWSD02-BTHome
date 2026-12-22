@@ -100,7 +100,7 @@ ui.connect.addEventListener('click', async () => {
     });
     device.addEventListener('gattserverdisconnected', disconnected);
     message('Connecting and checking hardware…');
-    server = await timeout(device.gatt.connect(), 'Bluetooth connection', 40000);
+    server = await timeout(device.gatt.connect(), 'Bluetooth connection', 90000);
     const info = await identify(server);
     await timeout(server.getPrimaryService(SUOTA), 'SUOTA service');
     ready = true;

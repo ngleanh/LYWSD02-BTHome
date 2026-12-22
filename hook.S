@@ -47,6 +47,13 @@ sample_hook:
 .thumb_func
 f2_measure_due:
     push {r3, lr}
+    ldr r0, =0x07fd4634
+    ldrb r0, [r0]
+    cmp r0, #0
+    beq measure
+    ldrb r0, [r5, #0]
+    cmp r0, #0
+    bne measure
     ldrb r0, [r5, #6]
     cmp r0, #0
     beq measure
@@ -73,6 +80,12 @@ f2_sample_update:
     ldr r4, =0x07fd4634
     ldrb r0, [r4]
     adds r0, #1
+    uxtb r0, r0
+    cmp r0, #0
+    /* Zero is reserved for boot, before any actual sensor sample. */
+    bne store_id
+    movs r0, #1
+store_id:
     strb r0, [r4]
     bl f2_advertise_refresh
     pop {r4, pc}

@@ -16,6 +16,12 @@ typedef uint8_t (*state_t)(uint8_t);
 #define submit ((submit_t)(0x07fc5033u))
 #define gap_state ((state_t)(0x07f1bf1bu))
 
+static __attribute__((section(".schedule"),noinline))
+bool valid_sample(int16_t temp, uint8_t rh, uint8_t battery, uint8_t count) {
+    return count != 0 &&
+           battery <= 100 && rh <= 100 && temp >= -4500 && temp <= 13000;
+}
+
 __attribute__((section(".initial"),noinline,used))
 void f2_advertise(void) {
     static const uint8_t ota_scan[] = {3,3,0xf5,0xfe};
@@ -46,7 +52,7 @@ void f2_advertise(void) {
     ad[16] = 3;
     ad[17] = (uint8_t)h;
     ad[18] = (uint8_t)(h >> 8);
-    if (battery > 100 || rh > 100 || temp < -4500 || temp > 13000) {
+    if (!valid_sample(temp, rh, battery, count)) {
         /* Always keep OTA discovery; suppress implausible telemetry. */
         submit(ad, 4, ota_scan, sizeof(ota_scan));
         return;
